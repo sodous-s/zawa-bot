@@ -1,0 +1,5 @@
+__pycache__/
+config.json
+state.json
+.new_token
+activity_log.md

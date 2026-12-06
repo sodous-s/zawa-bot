@@ -1,0 +1,39 @@
+name: zawa-bot
+
+on:
+  schedule:
+    # UTC 01:00 = 北京 09:00, UTC 09:00 = 北京 17:00
+    - cron: "0 1,9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zawa-bot
+  cancel-in-progress: false
+
+jobs:
+  activity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run ZawaZawa activity
+        env:
+          ZAWA_TOKEN: ${{ secrets.ZAWA_TOKEN }}
+        run: python bot.py routine
+
+      - name: Persist refreshed token
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+        run: |
+          if [ -s .new_token ]; then
+            gh secret set ZAWA_TOKEN --repo "$GITHUB_REPOSITORY" --body "$(cat .new_token)"
+          fi
