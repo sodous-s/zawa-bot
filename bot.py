@@ -226,13 +226,18 @@ def cmd_dynamic(text):
 
 def cmd_follow(uid):
     st = load_state()
-    if not str(uid).isdigit():
-        print("请传数字 uid，例如 follow 5；不知道 uid 先用 find 名字")
-        return
-    c, d = Api().get("/api/users/%s" % uid)
-    if c != 200:
-        print("uid %s 查不到用户；先确认作者 uid（feed 输出里有，或用 find 名字）" % uid)
-        return
+    key = str(uid).strip()
+    name = key
+    if key.isdigit():
+        c, d = Api().get("/api/users/%s" % key)
+        if c != 200:
+            print("uid %s 查不到用户；先确认作者 uid（feed 输出里有，或用 find 名字）" % key)
+            return
+        u = d.get("user") or d
+        target = u.get("id") or key
+        name = u.get("username") or key
+    else:
+        target = key
     last = st.get("last_follow_date")
     if last:
         try:
@@ -242,13 +247,13 @@ def cmd_follow(uid):
                 return
         except Exception:
             pass
-    c, d = Api().post("/api/users/%s/follow" % uid)
+    c, d = Api().post("/api/users/%s/follow" % target)
     if c != 200:
         return fail(c, d)
     st["last_follow_date"] = today()
     save_state(st)
-    log("关注用户 %s" % uid)
-    show("关注结果", d)
+    log("关注用户 %s (%s)" % (name, target))
+    show("关注结果：%s" % name, d)
 
 
 def cmd_user(uid):
