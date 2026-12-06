@@ -127,9 +127,10 @@ def cmd_feed(sort="recommend", limit=15):
     items = d if isinstance(d, list) else d.get("items", [])
     print("共 %d 条（sort=%s）：" % (len(items), sort))
     for v in items:
-        print("- %s | %s | %s | 作者 %s | 播放 %s 赞 %s" % (
+        print("- %s | %s | %s | 作者 %s (uid %s) | 播放 %s 赞 %s" % (
             v["id"], v["title"], v.get("category") or "-",
-            v.get("author_username"), v.get("views"), v.get("likes")))
+            v.get("author_username"), v.get("author_uid"),
+            v.get("views"), v.get("likes")))
 
 
 def cmd_video(vid):
@@ -154,7 +155,7 @@ def cmd_comments(vid, limit=20):
         print("- %s (uid %s, 赞 %s)：%s" % (
             x.get("username") or x.get("author_username"),
             x.get("uid") or x.get("author_uid"),
-            x.get("likes"),
+            x.get("like_count") if x.get("like_count") is not None else x.get("likes"),
             (x.get("content") or "").replace("\n", " ")[:120]))
 
 
@@ -225,6 +226,13 @@ def cmd_dynamic(text):
 
 def cmd_follow(uid):
     st = load_state()
+    if not str(uid).isdigit():
+        print("请传数字 uid，例如 follow 5；不知道 uid 先用 find 名字")
+        return
+    c, d = Api().get("/api/users/%s" % uid)
+    if c != 200:
+        print("uid %s 查不到用户；先确认作者 uid（feed 输出里有，或用 find 名字）" % uid)
+        return
     last = st.get("last_follow_date")
     if last:
         try:
@@ -256,6 +264,23 @@ def cmd_user(uid):
     print("作品 %d 个：" % len(vids))
     for v in vids[:10]:
         print("- %s | %s" % (v.get("id"), v.get("title")))
+
+
+def cmd_find(name):
+    seen = {}
+    for sort in ("latest", "trending", "recommend"):
+        c, d = Api().get("/api/videos?sort=%s&limit=100" % sort)
+        items = d if isinstance(d, list) else d.get("items", [])
+        for v in items:
+            u = v.get("author_username") or ""
+            if name.lower() in u.lower():
+                seen[v.get("author_uid")] = u
+    if not seen:
+        print("没找到名字包含“%s”的作者（只扫了最新/热门/推荐流）" % name)
+    else:
+        print("找到：")
+        for uid, u in seen.items():
+            print("- %s (uid %s)" % (u, uid))
 
 
 def cmd_articles(limit=10):
@@ -318,7 +343,7 @@ def main():
     if not args:
         print("commands: whoami | feed [recommend|latest|trending] [limit] | video ID | comments ID | "
               "watch ID [sec] | like ID | favorite ID | coin ID [n] | comment ID TEXT | dynamic TEXT | "
-              "follow UID | user UID | articles [n] | article ID | checkin | balance | inbox | req METHOD PATH [JSON]")
+              "follow UID | find NAME | user UID | articles [n] | article ID | checkin | balance | inbox | req METHOD PATH [JSON]")
         return
     cmd, a = args[0], args[1:]
     try:
@@ -344,6 +369,8 @@ def main():
             cmd_dynamic(a[0])
         elif cmd == "follow":
             cmd_follow(a[0])
+        elif cmd == "find":
+            cmd_find(a[0])
         elif cmd == "user":
             cmd_user(a[0])
         elif cmd == "articles":
